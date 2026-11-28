@@ -188,7 +188,7 @@ std::string tests() {
       output_end,
       FMT_COMPILE("Tests:\n"
                   " fegetround() == {}\n"
-                  " passed: {},\n failed: {}\n"
+                  " passed: {}, failed: {}\n"
                   " time is: {}ns/case."),
       round_name(std::fegetround()),
       static_cast<std::uint32_t>(test_equasions.size()) - failed, failed,
