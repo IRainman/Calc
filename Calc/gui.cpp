@@ -16,12 +16,23 @@
 #endif
 
 #include "gui.hpp"
-#ifdef CALC_SUPPORT_UNICODE_INPUT
+//---------------------------------------------------------------------------
+/**
+ * It's possible to disable this larger code from Calc GUI because Unicode input
+ * are really rare and very expensive to parse.
+ */
+#define CALC_GUI_SUPPORT_UNICODE_INPUT
+
+//---------------------------------------------------------------------------
+#ifdef CALC_GUI_SUPPORT_UNICODE_INPUT
 #include "gui_unicode_normalizer.hpp"
 #ifdef CALC_TESTS_ENABLED
+/// TODO: needs separation of GUI tests from HE_GUI_FRAMEWORK tests.
+#define CALC_GUI_TESTS_ENABLED
 #include "gui_unicode_normalizer_tests.hpp"
 #endif
 #endif
+//---------------------------------------------------------------------------
 
 namespace GUI {
 
@@ -130,7 +141,7 @@ public:
 
       try {
         Calc::Token token [[indeterminate]];
-#ifdef CALC_SUPPORT_UNICODE_INPUT
+#ifdef CALC_GUI_SUPPORT_UNICODE_INPUT
         Normalizer to_ascii(input.text(), input.length(), _equasion);
         if (to_ascii.failed()) [[unlikely]] {
           token.position = to_ascii.normalized();
@@ -211,7 +222,7 @@ public:
     try {
       // Allocate user input memory nearby
       _equasion.reserve(cfg::input_max_text_length * 4);
-#if defined(CALC_TESTS_ENABLED) && defined(CALC_SUPPORT_UNICODE_INPUT)
+#ifdef CALC_GUI_TESTS_ENABLED
       gui_tests();
       goto_end_of_text(_layout.handle(1));
 #endif
@@ -269,9 +280,9 @@ public:
   [[nodiscard]] constexpr inline auto &about() noexcept { return _about; }
 
 private:
-#if defined(CALC_TESTS_ENABLED) && defined(CALC_SUPPORT_UNICODE_INPUT)
+#ifdef CALC_GUI_TESTS_ENABLED
   /**
-   * @brief Run tests for Unicode normalizer and HE_GUI_FRAMEWORK
+   * @brief Run tests for Unicode Normalizer and HE_GUI_FRAMEWORK
    *
    * @return Tests result to the result Edit
    *
@@ -334,7 +345,7 @@ private:
     const auto end = std::chrono::steady_clock::now();
 #ifdef CALC_TESTS_DEV_ENABLED // Development
     output_end = fmt::format_to(
-        output_end, FMT_COMPILE("GUI {}/{}, t: {}µs/case"),
+        output_end, FMT_COMPILE("GUI {}|{}, {}us/case"),
         normalizer_tests.size() - static_cast<size_t>(failed), failed,
         std::chrono::duration_cast<std::chrono::microseconds>(
             (end - start) / normalizer_tests.size())
