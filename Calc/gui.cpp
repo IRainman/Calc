@@ -319,16 +319,17 @@ private:
         // If result unexpected:
         if (test.failed != normalizer.failed() || test.output != _equasion) {
           ++failed;
-          output_end =
-              fmt::format_to(output_end,
-                             FMT_COMPILE("Test: \"{}\"\n"
-                                         "should fail = {}\n"
-                                         "is failed   = {}\n"
-                                         "output = \"{}\"\n"
-                                         "expect = \"{}\"\n\n"),
-                             test.input, test.failed, normalizer.failed(),
-                             _equasion, test.output);
         }
+
+        output_end =
+            fmt::format_to(output_end,
+                           FMT_COMPILE("Test: \"{}\"\n"
+                                       "should fail = {}\n"
+                                       "is failed   = {}\n"
+                                       "output = \"{}\"\n"
+                                       "expect = \"{}\"\n\n"),
+                           test.input, test.failed, normalizer.failed(),
+                           _equasion, test.output);
       }
 #else
         // Convert UTF-8 text to the UTF-16 text for the test
