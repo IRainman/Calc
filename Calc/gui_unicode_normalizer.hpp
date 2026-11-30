@@ -1053,8 +1053,9 @@ private:
           *_output++ = '=';
           break;
 #endif
-        // Superscript Unicode parentheses. Should be in pairs and first should
-        // be a;ways left
+          // Superscript Unicode parentheses.
+          // Should be in pairs and first should be always left
+
         case 0x207D: // ⁽ SUPERSCRIPT LEFT PARENTHESIS
           start_superscript();
           ++_in_superscript;

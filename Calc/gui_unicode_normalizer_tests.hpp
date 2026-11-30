@@ -193,7 +193,7 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"(2)⏨3", "(2)*10^(3)", false},
     {"(2)⏨(3)", "(2)*10^(3)", false},
     {"(2)⏨−3", "(2)*10^(-3)", false},
-    {"(2)⏨+3", "(2)*10^()+3", false},
+    {"(2)⏨+3", "(2)*10^()+3", false}, // it's ok
     {"(2)⏨₋₃", "(2)*10^(-3)", false},
     {"2⏨−3", "2*10^(-3)", false},
     {"2⏨³⁴", "2*10^(34)", false},

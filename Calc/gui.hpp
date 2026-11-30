@@ -1657,14 +1657,13 @@ private:
   /// @brief Current height of the parent window's client area in pixels
   [[no_unique_address]] LONG _height [[indeterminate]];
 
-  /// @brief @brief Minimum allowable width for the window in pixels
+  /// @brief Minimum allowable width for the window in pixels
   [[no_unique_address]] LONG _min_width [[indeterminate]];
 
   /// @brief Minimum allowable height for the window in pixels
   [[no_unique_address]] LONG _min_height [[indeterminate]];
 
-  /// @brief Storage for all control constraints (handles, sizes, margins,
-  /// anchors)
+  /// @brief Storage for all control constraints
   [[no_unique_address]] Constraints<elements> _constraints [[indeterminate]];
 };
 
