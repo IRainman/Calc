@@ -12,18 +12,18 @@ This project uses libraries:
 * [zmij](https://github.com/vitaut/zmij) - printing 64 bit float
 * [my fork of fast_float](https://github.com/IRainman/fast_float) - reading 64 bit float
 
+## DONE
+* Correct native Windows builds awailable in release page.
+* Correct native Linux builds awailable in release page (see TODO).
+
+ do additional steps to make the application cross-platform.
+
 ## TODO
 
-The project is currently in the moving stage from an old local SVN repo to GitHub (nope) to the real OSS repo, because currently GitHub blame without a real reason and I can't iteract with https://github.com/vitaut/zmij with his profile. Why? I don't know, Github only show "You can't do it this time" and my star from repo also disappear. I completely disapointed with Github and simply move to other hosting without all of this crippy corporate shit.
+* Linux builds currently only for the build test .
+* Add Qt GUI for Linux.
 
-Done: Correct native Windows builds awailable in release page.
-
-Done: Correct native Linux builds awailable in release page.
-TODO: Linux builds currently only for the build test.
-
-TODO: After the first step, my plan is to add a GUI for Linux.
-
-DONE: do additional steps to make the application cross-platform.
+The project is currently in the moving stage from an old local SVN repo to GitHub (nope?) to the real OSS repo, because currently GitHub blame without a real reason and I can't iteract with https://github.com/vitaut/Zmij and with his profile. Why? I don't know, Github only show "You can't do it this time" and my star from the repo also disappear. I completely disapointed with Github and simply move to other hosting without all of this crippy corporate shit.
 
 This is only my small pet project, that I additionally use for improving quality and performance in widely used libraries.
 
