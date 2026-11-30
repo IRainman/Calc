@@ -7,7 +7,10 @@ The home of Calc is still here:
 
 http://studio2000.xyz/txt/calc.shtml
 
-This project use fmt, zmij, and my fork for fast_float library.
+This project uses libraries: 
+* [fmt](https://github.com/fmtlib/fmt) - printing 
+* [zmij](https://github.com/vitaut/zmij) - printing 64 bit float
+* [my fork of fast_float](https://github.com/IRainman/fast_float) - reading 64 bit float
 
 ## TODO
 
