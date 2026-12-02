@@ -157,7 +157,7 @@ std::string tests() {
                                                           "return = {}\n"
                                                           "expect = {}\n"
                                                           "output = {}\n"
-                                                          "{}\n"),
+                                                          "{}\n\n"),
 
                                                  passed ? "OK" : "FAILED", input,
                                                           is_error,
