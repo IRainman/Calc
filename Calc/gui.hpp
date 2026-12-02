@@ -502,7 +502,7 @@ public:
 
 private:
   [[no_unique_address]] HLOCAL _handle;
-  [[no_unique_address]] LPCWSTR _text;
+  [[no_unique_address]] LPCWSTR __restrict _text;
   [[no_unique_address]] const UINT _length;
 };
 
@@ -661,7 +661,7 @@ public:
 private:
   [[no_unique_address]] const HWND _edit;
   [[no_unique_address]] HLOCAL _handle [[indeterminate]];
-  [[no_unique_address]] LPWSTR _text [[indeterminate]];
+  [[no_unique_address]] LPWSTR __restrict _text [[indeterminate]];
   [[no_unique_address]] const UINT _max_size;
 };
 
