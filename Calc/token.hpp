@@ -8,7 +8,8 @@
 #include "identifiers.hpp"
 
 namespace Calc {
-enum class Issue : ParamCount {
+
+enum class Issue : uint8_t {
   unparsable = 0,
   extraneous_input = 1,
   too_many_in_expression,
@@ -20,17 +21,66 @@ enum class Issue : ParamCount {
   expected_valid_expression,
   _count
 };
+
 constexpr static const auto issue_text = std::to_array<std::string_view>(
     {"unparsable", "extraneous input", "too many ^ in expression",
      "expected left parenthesis", "expected right parenthesis",
      "incorrect parameters count", "too many parameters", "expected number",
      "expected valid expression"});
+
 static_assert(static_cast<size_t>(Issue::_count) == issue_text.size());
 
+//---------------------------------------------------------------------------
+
+/// @brief Maximum length of the issue text.
+consteval auto maximum_issue_text_length() noexcept {
+  size_t ret = 0;
+  for (const auto &i : issue_text) {
+    ret = std::max(ret, i.size());
+  }
+  return ret;
+}
+
+/**
+ * @brief Maximum length of the issue text,
+ *        including the position and ": " prefix.
+ */
+constexpr uint8_t maximum_issue_length =
+    2 + // text added by formatter
+    static_cast<uint8_t>(std::numeric_limits<EquationPosition>::max_digits10) +
+    static_cast<uint8_t>(maximum_issue_text_length());
+
+//---------------------------------------------------------------------------
+
+/// @brief Maximum length of the user input
+constexpr EquationPosition maximum_user_input = 128 * 1024;
+
+/// @brief Maximum length of the Value type in the string representation.
+constexpr uint8_t maximum_value_length =
+    1 +                                        // sign
+    1 +                                        // point
+    std::numeric_limits<Value>::max_digits10 + // subnormals numbers
+    1 +                                        // exponent symbol
+    1 +                                        // sign of exponent
+    exponent_precision;                        // exponent numbers
+
+/// @brief Stack type for result formatting.
+using Result = std::array<char,
+#ifdef CALC_TESTS_ENABLED
+                          1024
+#else
+               std::max(maximum_value_length, maximum_issue_length /*,
+                                   static_cast<EquationPosition>(fmt::zmij::double_buffer_size)*/) +
+                              1 /*potencial C terminator in the system API*/
+#endif
+                          >;
+
+//---------------------------------------------------------------------------
+
 struct Token {
-  // potential maximum count after parsing:
+  // potential maximum count after parsing?
   // 2^16/(1+1) = 32768 or 2^16/(1+1)-1-1 = 32766
-  enum class Type : ParamCount {
+  enum class Type : uint8_t {
     // https://en.cppreference.com/w/cpp/language/ascii
     RESULT = 0x00,
 #ifdef CALC_USED_SEPARATOR

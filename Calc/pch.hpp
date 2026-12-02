@@ -25,15 +25,21 @@ static_assert(__cplusplus >= 202302L, "Calc is C++ latest-edge standard app");
 #define _M_IX86_FP 2 // additional librarys arch helper for MSVC.
 #define __SSE2__ 1   // explicitely enable SSE2 for 32 and 64 bit builds
 #define __SSE3__ 1   // explicitely enable SSE3 for 32 and 64 bit builds
-// That equals Pentium 4 Prescott - the maximum 32 bit CPU instructions.
+//   That equals Pentium 4 Prescott - the maximum 32 bit CPU instructions.
+
+#define FMT_ZMIJ_USE_SSE 1
 #if defined(_M_X64) || defined(__x86_64__) || defined(__amd64__)
 #define __SSSE3__ 1  // explicitely enable SSSE3 for 64 bit builds
 #define __SSE4_1__ 1 // explicitely enable SSE4.1 for 64 bit builds
 #define __SSE4_2__ 1 // explicitely enable SSE4.2 for 64 bit builds
 // That equals x86_64 v2 instructions.
+
+#define FMT_ZMIJ_USE_SSE4_1 1
 #endif
 #endif
 
+//#include <nmmintrin.h>
+#include <immintrin.h> // fast_float, Zmij, fmt
 //---------------------------------------------------------------------------
 // Calc compile options:
 // clang-format off
@@ -90,9 +96,11 @@ namespace Calc {
 /**
  * Types using for calculation.
  */
+
 using EquationPosition = std::uint_fast32_t;
-constexpr EquationPosition maximum_user_input = 128 * 1024;
+
 using ParamCount = std::uint_fast8_t;
+
 using Integer = std::int_fast64_t;
 using UInteger = std::uint_fast64_t;
 
@@ -115,32 +123,14 @@ constexpr Value huge_value_precision = 1e15;
 constexpr Value small_value_precision = 1e-15;
 constexpr uint8_t exponent_precision = 3;
 #endif
-constexpr uint8_t output_precision = std::numeric_limits<Value>::digits10;
 #ifdef CALC_TEST_EQUATION_SOLVER
 using Complex = std::complex<Value>;
 #endif
 //---------------------------------------------------------------------------
-/**
- * Stack type for result formatting
- */
-using Result = std::array<char,
-#ifdef CALC_TESTS_ENABLED
-                          1024
-#else
-                          std::max(1 /*sign*/ + 1 /*point*/ + output_precision +
-                                       1 /*exponent symbol*/ +
-                                       1 /*sign of exponent*/ +
-                                       exponent_precision,
-                                   25 /*maximum issue length*/ +
-                                       5 /*maximum issue position*/ +
-                                       2 /*text added by formatter*/) +
-                              1 /*potencial C terminator in the system API*/
-#endif
-                          >;
-//---------------------------------------------------------------------------
 } // namespace Calc
 
 //---------------------------------------------------------------------------
+#if 0 // TODO cleanup after test?
 // Zmij compile options:
 // clang-format off
 // Tests time is : 81207ms. Without Tests time is : 118164ms.
@@ -167,7 +157,7 @@ using Result = std::array<char,
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
-
+#endif
 //---------------------------------------------------------------------------
 // fmt compile options:
 // clang-format off
@@ -186,19 +176,18 @@ using Result = std::array<char,
 #define FMT_USE_FLOAT128 0
 #endif
 #endif
-// because we have cleaner output we can reduce i-cache and data cache pressure:
-#define FMT_OPTIMIZE_SIZE 2
-#define FMT_USE_FULL_CACHE_DRAGONBOX 0
+/// Calc has only ASCII output.
 #define FMT_USE_LOCALE 0
+/// Calc has only ASCII output.
 #define FMT_UNICODE 0
-#define FMT_ENFORCE_COMPILE_STRING // used because otherwise fmt produces much larger code.
+/// Because otherwise fmt produces much larger code.
+#define FMT_ENFORCE_COMPILE_STRING
 #ifdef _MSC_VER
 #pragma warning(push)
 #pragma warning(disable : 4061) // enumerator 'x' in switch of enum 'y' is not explicitly handled by a case label
-#pragma warning(disable : 4189) // local variable is initialized but not referenced
+#pragma warning(disable : 4189) // 'x': local variable is initialized but not referenced
 #pragma warning(disable : 4244) // 'x': conversion from 'type_x' to 'type_y', possible loss of data
 #pragma warning(disable : 4390) // ';': empty controlled statement found; is this the intent?
-#pragma warning(disable : 4574) // 'x' is defined to be 'n': did you mean to use '#if x'?
 #pragma warning(disable : 4582) // constructor is not implicitly called
 #pragma warning(disable : 4804) // 'operator': unsafe use of type 'type_x' in operation
 #endif
@@ -214,7 +203,7 @@ using Result = std::array<char,
 #if CALC_USED_128_BIT_FLOAT
 #warning "128-bit float type isn't supported by fast_float. The library convert any user input values to 64-bit double."
 #endif
-// https://github.com/fastfloat/fast_float/pull/307
+// https://github.com/IRainman/fast_float
 // Tests time is: 48459ms.
 #define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
 #define FASTFLOAT_ROUNDS_TO_NEAREST

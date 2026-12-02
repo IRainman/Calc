@@ -44,14 +44,13 @@ constexpr static std::pair<Integer, Integer> decimalToFraction(Value number) {
  * @return the end of the formated Result.
  */
 char *format(const Value value, Result &ret) noexcept {
-  char *end [[indeterminate]];
   // https://www.exploringbinary.com/decimal-precision-of-binary-floating-point-numbers/
   if (std::isnormal(value)) {
-    end = zmij::detail::write_general(ret.data(), value, output_precision);
+    return fmt::zmij::detail::write_general(
+        ret.data(), value, std::numeric_limits<Value>::digits10);
   } else {
-    end = zmij::detail::write(ret.data(), value);
+    return fmt::zmij::detail::write(ret.data(), value);
   }
-  return end;
 }
 
 /**
@@ -60,7 +59,7 @@ char *format(const Value value, Result &ret) noexcept {
  */
 char *format(const Token &token, Result &ret) {
   if (token.type == Token::Type::ISSUE) [[unlikely]] {
-    return fmt::format_to(ret.data(), FMT_COMPILE("{}: {}\n"), token.position,
+    return fmt::format_to(ret.data(), FMT_COMPILE("{}: {}"), token.position,
                           issue_text[static_cast<uint8_t>(token.index)]);
   } else {
     return format(token.number, ret);
