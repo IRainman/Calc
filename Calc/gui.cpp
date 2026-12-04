@@ -52,7 +52,7 @@ class CalcApp {
    * Matches RC and system internals for correct work.
    */
   struct CalcConfiguration {
-    static constexpr const char *reg_key = "Software\\HedgehogInTheCPP\\Calc";
+    static constexpr const auto *reg_key = L"Software\\HedgehogInTheCPP\\Calc";
 
     static constexpr LONG min_width = 354;
 
@@ -67,8 +67,8 @@ class CalcApp {
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_SET_LIMIT_TEXT
         Calc::maximum_user_input;
 #else
-        // max is 32k symbols for Edit control and can't be changed:
-        32 * 1024;
+        // Max units for Edit control and can't be changed:
+        30000;
 #endif
     static constexpr UINT input_max_data_size =
         input_max_text_length * sizeof(WCHAR);
@@ -84,7 +84,7 @@ public:
    *
    * @see create(), init()
    */
-  constexpr explicit inline CalcApp() noexcept {
+  explicit inline CalcApp() noexcept {
 #ifdef _DEBUG
     _setup_crt_leak_check();
 #endif
@@ -113,7 +113,7 @@ public:
   CalcApp &operator=(CalcApp const &) = delete;
   CalcApp(CalcApp &&) = delete;
 
-  constexpr inline ~CalcApp() noexcept = default;
+  inline ~CalcApp() noexcept = default;
 
   /**
    * @brief Perform calculation from the GUI
@@ -135,7 +135,7 @@ public:
    *              ↓
    *     System UTF-16 result
    */
-  [[nodiscard]] constexpr BOOL calc(const WPARAM wP) noexcept {
+  [[nodiscard]] BOOL calc(const WPARAM wP) noexcept {
     if (LOWORD(wP) == IDC_BUTTON_CALC && HIWORD(wP) == BN_CLICKED) {
       const EditView input(_layout.handle(0));
 
@@ -147,7 +147,7 @@ public:
           token.position = to_ascii.normalized();
           issue(token, Calc::Issue::unparsable);
 #else
-        input.read(_equasion);
+        input.read(CP_ACP, _equasion);
         if (input.length() != _equasion.length()) [[unlikely]] {
           token.position = _equasion.length();
           issue(token, Calc::Issue::unparsable);
@@ -168,16 +168,13 @@ public:
     return TRUE;
   }
 
-  // clang-format off
   /**
    * @brief Close Calc GUI and save program data.
    */
-  [[nodiscard]] constexpr auto close(const HWND window) const noexcept {
+  [[nodiscard]] auto close(const HWND window) const noexcept {
     save_program_data(window);
     return EndDialog(window, 0);
   }
-
-  // clang-format on
 
   /**
    * @brief Create Calc GUI.
@@ -186,9 +183,9 @@ public:
    *
    * @see init()
    */
-  [[nodiscard]] constexpr static auto create(const HINSTANCE instance,
-                                             DlgProc main_proc) noexcept {
-    if (SUCCEEDED(DialogBoxParamA(instance, MAKEINTRESOURCEA(IDD_CALC_DIALOG),
+  [[nodiscard]] static auto create(const HINSTANCE instance,
+                                   DlgProc main_proc) noexcept {
+    if (SUCCEEDED(DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_CALC_DIALOG),
                                   nullptr, main_proc,
                                   reinterpret_cast<LPARAM>(instance)))) {
       return EXIT_SUCCESS;
@@ -204,8 +201,8 @@ public:
    *
    * @see create()
    */
-  [[nodiscard]] constexpr BOOL init(const HWND main_window,
-                                    const LPARAM lParam) noexcept {
+  [[nodiscard]] BOOL init(const HWND main_window,
+                          const LPARAM lParam) noexcept {
     set_icons(main_window, reinterpret_cast<HINSTANCE>(lParam));
 
     About::add_to_system_menu(main_window);
@@ -239,7 +236,7 @@ public:
   /**
    * @brief Resize Calc window.
    */
-  [[nodiscard]] constexpr BOOL resize(const LPARAM lParam) noexcept {
+  [[nodiscard]] BOOL resize(const LPARAM lParam) noexcept {
     _layout.resize(LOWORD(lParam), HIWORD(lParam));
     return TRUE;
   }
@@ -247,8 +244,7 @@ public:
   /**
    * @brief Set system minimal sizes for Calc window.
    */
-  [[nodiscard]] constexpr inline BOOL
-  minmaxinfo(const LPARAM lParam) const noexcept {
+  [[nodiscard]] inline BOOL minmaxinfo(const LPARAM lParam) const noexcept {
     const auto lpMMI = reinterpret_cast<LPMINMAXINFO>(lParam);
     lpMMI->ptMinTrackSize.x = _layout.min_x();
     lpMMI->ptMinTrackSize.y = _layout.min_y();
@@ -258,7 +254,7 @@ public:
   /**
    * @brief Initialize layout helper for resizing.
    */
-  constexpr inline void layout_init(const HWND main_window) noexcept {
+  inline void layout_init(const HWND main_window) noexcept {
     // clang-format off
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
     _dpi = dpi(main_window);
@@ -288,7 +284,7 @@ private:
    *
    * @see normalizer_tests, Normalizer, Edit, EditView
    */
-  constexpr inline void gui_tests() {
+  inline void gui_tests() {
     std::string output [[indeterminate]];
     output.resize(cfg::input_max_text_length);
     auto output_end = output.data();
@@ -304,33 +300,35 @@ private:
 #endif
     for (const auto &test : normalizer_tests) {
 #ifdef CALC_TESTS_DEV_ENABLED // Development
+
       // Write UTF-8 text to the input Edit
       {
         Edit input(_layout.handle(0), cfg::input_max_text_length);
-        input.write(test.input);
+        input.write(CP_UTF8, test.input);
       }
       // Read UTF-16 text from the input EditView
-      {
-        const EditView input(_layout.handle(0));
+      const EditView input(_layout.handle(0));
 
-        // Convert UTF-16 text to ASCII representation
-        Normalizer normalizer(input.text(), input.length(), _equasion);
+      // Convert UTF-16 text to ASCII representation
+      Normalizer normalizer(input.text(), input.length(), _equasion);
 
-        // If result unexpected:
-        if (test.failed != normalizer.failed() || test.output != _equasion) {
-          ++failed;
-        }
-
-        output_end =
-            fmt::format_to(output_end,
-                           FMT_COMPILE("Test: \"{}\"\n"
-                                       "should fail = {}\n"
-                                       "is failed   = {}\n"
-                                       "output = \"{}\"\n"
-                                       "expect = \"{}\"\n\n"),
-                           test.input, test.failed, normalizer.failed(),
-                           _equasion, test.output);
+      // If result unexpected:
+      const bool unexpected =
+          test.failed != normalizer.failed() || test.output != _equasion;
+      if (unexpected) {
+        ++failed;
       }
+
+      output_end =
+          fmt::format_to(output_end,
+                         FMT_COMPILE("Test: {}, {},\"{}\"\n"
+                                     "should fail = {}\n"
+                                     "is failed   = {}\n"
+                                     "output = {},\"{}\"\n"
+                                     "expect = {},\"{}\"\n\n"),
+                         unexpected ? "FAIL" : "OK", input.length(), test.input,
+                         test.failed, normalizer.failed(), _equasion.length(),
+                         _equasion, test.output.length(), test.output);
 #else
         // Convert UTF-8 text to the UTF-16 text for the test
         const UINT length = static_cast<UINT>(MultiByteToWideChar(
@@ -346,7 +344,9 @@ private:
     const auto end = std::chrono::steady_clock::now();
 #ifdef CALC_TESTS_DEV_ENABLED // Development
     output_end = fmt::format_to(
-        output_end, FMT_COMPILE("GUI {}|{}, {}us/case"),
+        output_end,
+        FMT_COMPILE(
+            "GUI {}|{}, {}us/case"), // hz why not μ nor µ is working here
         normalizer_tests.size() - static_cast<size_t>(failed), failed,
         std::chrono::duration_cast<std::chrono::microseconds>(
             (end - start) / normalizer_tests.size())
@@ -358,54 +358,52 @@ private:
                            (end - start) / (normalizer_tests.size() * count))
                            .count());
 #endif
-    Edit input(_layout.handle(1), cfg::input_max_text_length);
-    input.write(output.data(), output_end);
+    Edit result(_layout.handle(1), cfg::input_max_text_length);
+    result.write(CP_UTF8, output.data(), output_end);
   }
 #endif
   /**
    * @brief Set exception text to the result Edit
    */
-  constexpr inline void set_exception(const char *text) const noexcept {
+  inline void set_exception(const char *text) const noexcept {
     set_text(_layout.handle(1), text);
   }
 
   /**
    * @brief Set result text to the result Edit
    */
-  constexpr inline void set_result(const char *text,
-                                   const char *text_end) const noexcept {
+  inline void set_result(char *text, char *text_end) const noexcept {
     set_text(_layout.handle(1), text, text_end);
   }
 
   /**
    * @brief Set result text to the result Edit
    */
-  constexpr inline void set_result(const char *text,
-                                   const UINT size) const noexcept {
+  inline void set_result(char *text, const UINT size) const noexcept {
     set_text(_layout.handle(1), text, size);
   }
 
   /**
    * @brief Load Calc data from the system database
    */
-  constexpr inline void load_program_data(const HWND main_window) {
+  inline void load_program_data(const HWND main_window) {
     Edit input(_layout.handle(0), cfg::input_max_text_length);
     const RegRead reg(HKEY_CURRENT_USER, cfg::reg_key);
 #ifdef CALC_TESTS_ENABLED
     const auto tests = Calc::tests();
-    input.write(tests.data(), static_cast<UINT>(tests.size()));
+    input.write(CP_UTF8, tests.data(), static_cast<UINT>(tests.size()));
 #else
-    input.set_size(reg.read("input", input.data(), input.size()));
+    input.set_size(reg.read(L"input", input.data(), input.max_size()));
 #endif
-    const auto flags = reg.read("flags");
-    const auto show = reg.read("showCmd");
+    const auto flags = reg.read(L"flags");
+    const auto show = reg.read(L"showCmd");
 
-    const auto left = reg.read("left");
-    const auto top = reg.read("top");
-    const auto right = reg.read("right");
-    const auto bottom = reg.read("bottom");
+    const auto left = reg.read(L"left");
+    const auto top = reg.read(L"top");
+    const auto right = reg.read(L"right");
+    const auto bottom = reg.read(L"bottom");
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
-    const auto saved_dpi = reg.read("savedDpi");
+    const auto saved_dpi = reg.read(L"savedDpi");
 #endif
     WINDOWPLACEMENT wp [[indeterminate]];
     wp.length = sizeof(wp);
@@ -450,29 +448,28 @@ private:
   /**
    * @brief Save Calc data to the system database
    */
-  constexpr inline void
-  save_program_data(const HWND main_window) const noexcept {
+  inline void save_program_data(const HWND main_window) const noexcept {
     const RegWrite reg(HKEY_CURRENT_USER, cfg::reg_key);
 #ifndef CALC_TESTS_ENABLED
     const EditView input(_layout.handle(0));
-    reg.write("input", input.data(), input.size());
+    reg.write(L"input", input.data(), input.size());
 #endif
     WINDOWPLACEMENT wp [[indeterminate]];
     wp.length = sizeof(wp);
     GetWindowPlacement(main_window, &wp);
-    reg.write("flags", wp.flags);
-    reg.write("showCmd", wp.showCmd);
+    reg.write(L"flags", wp.flags);
+    reg.write(L"showCmd", wp.showCmd);
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
-    reg.write("left", logical(wp.rcNormalPosition.left, _dpi));
-    reg.write("top", logical(wp.rcNormalPosition.top, _dpi));
-    reg.write("right", logical(wp.rcNormalPosition.right, _dpi));
-    reg.write("bottom", logical(wp.rcNormalPosition.bottom, _dpi));
-    reg.write("savedDpi", _dpi);
+    reg.write(L"left", logical(wp.rcNormalPosition.left, _dpi));
+    reg.write(L"top", logical(wp.rcNormalPosition.top, _dpi));
+    reg.write(L"right", logical(wp.rcNormalPosition.right, _dpi));
+    reg.write(L"bottom", logical(wp.rcNormalPosition.bottom, _dpi));
+    reg.write(L"savedDpi", _dpi);
 #else
-    reg.write("left", wp.rcNormalPosition.left);
-    reg.write("top", wp.rcNormalPosition.top);
-    reg.write("right", wp.rcNormalPosition.right);
-    reg.write("bottom", wp.rcNormalPosition.bottom);
+    reg.write(L"left", wp.rcNormalPosition.left);
+    reg.write(L"top", wp.rcNormalPosition.top);
+    reg.write(L"right", wp.rcNormalPosition.right);
+    reg.write(L"bottom", wp.rcNormalPosition.bottom);
 #endif
   }
 
@@ -481,22 +478,21 @@ private:
    */
   struct About {
     /// @brief Add "About..." menu item to system menu for main window.
-    static constexpr inline void
-    add_to_system_menu(const HWND main_window) noexcept {
+    static inline void add_to_system_menu(const HWND main_window) noexcept {
       const auto system_menu = GetSystemMenu(main_window, FALSE);
-      AppendMenuA(system_menu, MF_SEPARATOR, FALSE, nullptr);
-      AppendMenuA(system_menu, MF_STRING, IDM_ABOUTBOX, "&About...");
+      AppendMenuW(system_menu, MF_SEPARATOR, FALSE, nullptr);
+      AppendMenuW(system_menu, MF_STRING, IDM_ABOUTBOX, L"&About...");
     }
 
     /// @brief Create about window
-    [[nodiscard]] static constexpr BOOL
-    create(const HWND main_window, WPARAM wParam, DlgProc about_proc) noexcept {
+    [[nodiscard]] static BOOL create(const HWND main_window, WPARAM wParam,
+                                     DlgProc about_proc) noexcept {
       // IDM_ABOUTBOX must be in the system command range.
       static_assert(IDM_ABOUTBOX < 0xF000);
       static_assert((IDM_ABOUTBOX & 0xFFF0) == IDM_ABOUTBOX);
       if ((wParam & 0xFFF0) == IDM_ABOUTBOX &&
-          SUCCEEDED(DialogBoxParamA(GetModuleHandleA(nullptr),
-                                    MAKEINTRESOURCEA(IDD_ABOUTBOX), main_window,
+          SUCCEEDED(DialogBoxParamW(GetModuleHandleW(nullptr),
+                                    MAKEINTRESOURCEW(IDD_ABOUTBOX), main_window,
                                     about_proc, FALSE))) {
         return TRUE;
       } else {
@@ -505,14 +501,14 @@ private:
     }
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_LINK_WINDOW
     /// @brief Open homepage of the Calc
-    [[nodiscard]] static constexpr BOOL
-    open_homepage(const HWND about_window, const LPARAM lParam) noexcept {
+    [[nodiscard]] static BOOL open_homepage(const HWND about_window,
+                                            const LPARAM lParam) noexcept {
       return open_link(about_window, lParam, IDC_LINK_HOMEPAGE);
     }
 #endif
     /// @brief Close about window
-    [[nodiscard]] static constexpr BOOL close(const HWND about_window,
-                                              const WPARAM wParam) noexcept {
+    [[nodiscard]] static BOOL close(const HWND about_window,
+                                    const WPARAM wParam) noexcept {
       if (LOWORD(wParam) == IDCANCEL) {
         return EndDialog(about_window, FALSE);
       } else {
@@ -521,7 +517,7 @@ private:
     }
   };
 
-  static constexpr About _about [[indeterminate]];
+  constexpr static About _about [[indeterminate]];
 
   /**
    * @brief Set Calc icons (small and big)
@@ -530,12 +526,12 @@ private:
    *
    * @param instance Handle to the application instance.
    */
-  static constexpr inline void set_icons(const HWND main_window,
-                                         const HINSTANCE instance) noexcept {
+  static inline void set_icons(const HWND main_window,
+                               const HINSTANCE instance) noexcept {
     // clang-format off
     set_application_icons(main_window, instance,
-        MAKEINTRESOURCEA(IDR_MAINFRAME_SMALL),
-        MAKEINTRESOURCEA(IDR_MAINFRAME_BIG));
+        MAKEINTRESOURCEW(IDR_MAINFRAME_SMALL),
+        MAKEINTRESOURCEW(IDR_MAINFRAME_BIG));
     // clang-format on
   }
 
@@ -553,10 +549,9 @@ private:
 static CalcApp gui;
 
 /// @brief About dialog callback processing (resource-based).
-constexpr static INT_PTR CALLBACK about_proc(const HWND about_window,
-                                             const UINT message,
-                                             const WPARAM wParam,
-                                             const LPARAM lParam) noexcept {
+static INT_PTR CALLBACK about_proc(const HWND about_window, const UINT message,
+                                   const WPARAM wParam,
+                                   const LPARAM lParam) noexcept {
   switch (message) {
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DARK_MODE
   case WM_INITDIALOG:
@@ -582,10 +577,9 @@ constexpr static INT_PTR CALLBACK about_proc(const HWND about_window,
 }
 
 /// @brief dialog callback processing (resource-based).
-constexpr static INT_PTR CALLBACK main_proc(const HWND main_window,
-                                            const UINT message,
-                                            const WPARAM wParam,
-                                            const LPARAM lParam) noexcept {
+static INT_PTR CALLBACK main_proc(const HWND main_window, const UINT message,
+                                  const WPARAM wParam,
+                                  const LPARAM lParam) noexcept {
   switch (message) {
   case WM_GETMINMAXINFO:
     return gui.minmaxinfo(lParam);

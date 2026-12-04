@@ -73,7 +73,7 @@ namespace GUI {
 #define HE_GUI_FRAMEWORK_SUPPORT_SET_LIMIT_TEXT // EM_LIMITTEXT message
 #else
 #warning                                                                       \
-    "From Windows XP 64 bit and Server 2003 you can use increased user input, before only 32k symbols is possible."
+    "From Windows XP 64 bit and Server 2003 you can use increased user input, before only 30000 symbols is possible."
 #endif
 
 #if (NTDDI_VERSION >= NTDDI_VISTA)
@@ -311,15 +311,15 @@ typedef INT_PTR CALLBACK DlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
  *
  * @param big_icon_name Name of big icon resource.
  *
- * @see MAKEINTRESOURCEA
+ * @see MAKEINTRESOURCEW
  */
-constexpr static void
-set_application_icons(const HWND main_window, const HINSTANCE instance,
-                      const LPCSTR small_icon_name,
-                      const LPCSTR big_icon_name) noexcept {
+static void set_application_icons(const HWND main_window,
+                                  const HINSTANCE instance,
+                                  const PCWSTR small_icon_name,
+                                  const PCWSTR big_icon_name) noexcept {
   // clang-format off
-  PostMessageA(main_window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(LoadIconA(instance, small_icon_name)));
-  PostMessageA(main_window, WM_SETICON, ICON_BIG,   reinterpret_cast<LPARAM>(LoadIconA(instance, big_icon_name)));
+  PostMessageW(main_window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(LoadIconW(instance, small_icon_name)));
+  PostMessageW(main_window, WM_SETICON, ICON_BIG,   reinterpret_cast<LPARAM>(LoadIconW(instance, big_icon_name)));
   // clang-format on
 }
 
@@ -331,9 +331,8 @@ set_application_icons(const HWND main_window, const HINSTANCE instance,
  *
  * @param style The extended style(s) to set.
  */
-constexpr static void set_extended_style(const HWND window,
-                                         const DWORD style) noexcept {
-  PostMessageA(window, EM_SETEXTENDEDSTYLE, style, style);
+static void set_extended_style(const HWND window, const DWORD style) noexcept {
+  PostMessageW(window, EM_SETEXTENDEDSTYLE, style, style);
 }
 #endif
 
@@ -349,8 +348,8 @@ constexpr static void set_extended_style(const HWND window,
  *
  * @return TRUE if the link was opened, FALSE otherwise.
  */
-[[nodiscard]] static constexpr BOOL
-open_link(const HWND window, const LPARAM lParam, const UINT id) noexcept {
+[[nodiscard]] static BOOL open_link(const HWND window, const LPARAM lParam,
+                                    const UINT id) noexcept {
   const auto nm = reinterpret_cast<LPNMHDR>(lParam);
   if (nm->idFrom == id && nm->code == NM_CLICK) {
     const auto l = reinterpret_cast<PNMLINK>(lParam);
@@ -370,9 +369,9 @@ open_link(const HWND window, const LPARAM lParam, const UINT id) noexcept {
  *
  * @param text Pointer to the ANSI text to set.
  *
- * @see Edit
+ * @see Edit, SetWindowTextA
  */
-constexpr static void set_text(const HWND window, LPCSTR const text) noexcept {
+static void set_text(const HWND window, PCSTR const text) noexcept {
   SetWindowTextA(window, text);
 }
 
@@ -385,11 +384,11 @@ constexpr static void set_text(const HWND window, LPCSTR const text) noexcept {
  *
  * @param text_end Pointer to the end of the text (for C string terminator).
  *
- * @see Edit
+ * @see Edit, SetWindowTextA
  */
-constexpr static void set_text(const HWND window, LPCSTR const text,
-                               LPCSTR const text_end) noexcept {
-  *const_cast<LPSTR>(text_end) = '\0'; // because of C string
+static void set_text(const HWND window, PSTR const text,
+                     PSTR const text_end) noexcept {
+  *text_end = '\0'; // because of C string
   set_text(window, text);
 }
 
@@ -402,10 +401,10 @@ constexpr static void set_text(const HWND window, LPCSTR const text,
  *
  * @param size Size of the text in bytes.
  *
- * @see Edit
+ * @see Edit, SetWindowTextA
  */
-constexpr static void set_text(const HWND window, LPCSTR const text,
-                               const UINT size) noexcept {
+static void set_text(const HWND window, PSTR const text,
+                     const UINT size) noexcept {
   set_text(window, text, text + size);
 }
 
@@ -417,18 +416,17 @@ constexpr static void set_text(const HWND window, LPCSTR const text,
  *
  * @param limit Maximum number of characters the user can enter.
  *
- * @see Edit
+ * @see Edit, PostMessageW
  */
-constexpr static void set_text_limit(const HWND window,
-                                     const UINT limit) noexcept {
-  PostMessageA(window, EM_LIMITTEXT, limit, 0);
+static void set_text_limit(const HWND window, const UINT limit) noexcept {
+  PostMessageW(window, EM_SETLIMITTEXT, limit, 0);
 }
 #endif
 
 /// @brief Goto end of text in window and scroll caret to it
-constexpr static void goto_end_of_text(const HWND window) noexcept {
-  PostMessageA(window, EM_SETSEL, 0, -1);
-  PostMessageA(window, EM_SCROLLCARET, 0, 0);
+static void goto_end_of_text(const HWND window) noexcept {
+  PostMessageW(window, EM_SETSEL, 0, -1);
+  PostMessageW(window, EM_SCROLLCARET, 0, 0);
 }
 
 /**
@@ -447,39 +445,50 @@ public:
   EditView &operator=(EditView const &) = delete;
   EditView(EditView &&) = delete;
 
-  constexpr explicit EditView(const HWND edit) noexcept
-      : _length(static_cast<UINT>(SendMessageA(edit, WM_GETTEXTLENGTH, 0, 0))) {
-    _handle = reinterpret_cast<HLOCAL>(SendMessageA(edit, EM_GETHANDLE, 0, 0));
-    _text = static_cast<LPCWSTR>(LocalLock(_handle));
+  /**
+   * @brief Constructs an EditView object.
+   *
+   * @param edit Handle to a multiline edit control with the dialog-local edit
+   *             option enabled.
+   */
+  explicit EditView(const HWND edit) noexcept
+      // clang-format off
+      : _handle(reinterpret_cast<HLOCAL>(SendMessageW(edit, EM_GETHANDLE, 0, 0))),
+        _text(static_cast<PCWSTR>(LocalLock(_handle))),
+        _length(static_cast<UINT>(SendMessageW(edit, WM_GETTEXTLENGTH, 0, 0))) {
+    // clang-format on
     assert(_handle && _text);
   }
 
   constexpr ~EditView() noexcept { LocalUnlock(_handle); }
 
   /**
-   * @return Length in UTF-16 characters of the text.
+   * @return Length in UTF-16 units of the text.
    *
    * @see text()
    */
-  [[nodiscard]] constexpr auto length() const noexcept { return _length; }
+  [[nodiscard]] auto length() const noexcept { return _length; }
 
   /**
-   * @return Pointer (LPCWSTR) to the UTF-16 text.
+   * @return Pointer to the UTF-16 text.
    *
    * @see length()
    */
-  [[nodiscard]] constexpr auto text() const noexcept { return _text; }
+  [[nodiscard]] auto text() const noexcept { return _text; }
 
   /**
-   * @return UTF-8 text to the ouput paramether.
+   * @brief Read text in the specified code page.
+   *
+   * @param CP Code page to convert to.
+   *
+   * @return text in the specified code page to the output parameter.
    */
-  constexpr void read(std::string &output) const noexcept {
+  void read(const UINT CP, std::string &output) const noexcept {
     assert(length() <= output.capacity());
     [[assume(length() <= output.capacity())]];
     output.resize(output.capacity());
-    output.resize(WideCharToMultiByte(CP_UTF8, 0, text(), length(),
-                                      output.data(), output.capacity(), NULL,
-                                      NULL));
+    output.resize(WideCharToMultiByte(CP, 0, text(), length(), output.data(),
+                                      output.capacity(), NULL, NULL));
   }
 
   /**
@@ -487,22 +496,22 @@ public:
    *
    * @see data()
    */
-  [[nodiscard]] constexpr auto size() const noexcept {
+  [[nodiscard]] auto size() const noexcept {
     return static_cast<UINT>(length() * sizeof(WCHAR));
   }
 
   /**
-   * @return BYTE pointer to the the data.
+   * @return Pointer to the the data.
    *
    * @see size()
    */
-  [[nodiscard]] constexpr auto data() const noexcept {
-    return reinterpret_cast<const BYTE *>(_text);
+  [[nodiscard]] auto data() const noexcept {
+    return reinterpret_cast<const BYTE *const>(_text);
   }
 
 private:
-  [[no_unique_address]] HLOCAL _handle;
-  [[no_unique_address]] LPCWSTR __restrict _text;
+  [[no_unique_address]] const HLOCAL _handle;
+  [[no_unique_address]] const WCHAR *const __restrict _text;
   [[no_unique_address]] const UINT _length;
 };
 
@@ -527,142 +536,146 @@ public:
    *
    * @param edit Handle to a multiline edit control with the dialog-local edit
    *             option enabled.
-   * @param max_length Maximum text capacity in UTF-16 characters.
+   * @param max_length Maximum text capacity in UTF-16 units.
    *
    * @note The control's local memory may be relocated. The buffer remains
    *       locked for this object's lifetime and is restored to the control
    *       when the object is destroyed.
    */
-  constexpr explicit Edit(const HWND edit, const UINT max_length) noexcept
-      : _edit(edit), _max_size(max_length * sizeof(WCHAR)) {
-    _handle = reinterpret_cast<HLOCAL>(SendMessageA(edit, EM_GETHANDLE, 0, 0));
-    assert(max_length);
+  explicit Edit(const HWND edit, const UINT max_length) noexcept
+      : _edit(edit), _max_length(max_length) {
+    assert(_max_length);
+    _handle = reinterpret_cast<HLOCAL>(SendMessageW(_edit, EM_GETHANDLE, 0, 0));
     assert(_handle);
-    _handle = LocalReAlloc(_handle, _max_size, LMEM_MOVEABLE);
+    _handle = LocalReAlloc(_handle, _max_length * sizeof(WCHAR), LMEM_MOVEABLE);
     assert(_handle);
     _text = static_cast<LPWSTR>(LocalLock(_handle));
     assert(_text);
   }
 
-  constexpr ~Edit() noexcept {
+  ~Edit() noexcept {
     LocalUnlock(_handle);
-    SendMessageA(_edit, EM_SETHANDLE, reinterpret_cast<WPARAM>(_handle), 0);
+    SendMessageW(_edit, EM_SETHANDLE, reinterpret_cast<WPARAM>(_handle), 0);
   }
 
   /**
-   * @return Length in UTF-16 characters of the text.
+   * @return Maximum size in bytes of the data.
+   *
+   * @see data()
+   */
+  [[nodiscard]] constexpr auto max_size() const noexcept {
+    return _max_length * sizeof(WCHAR);
+  }
+
+  /**
+   * @return Maximum length in UTF-16 units of the text.
    *
    * @see text()
    */
-  [[nodiscard]] constexpr UINT length() const noexcept {
-    return _max_size / sizeof(WCHAR);
+  [[nodiscard]] constexpr auto max_length() const noexcept {
+    return _max_length;
   }
-
-  /**
-   * @return Pointer (LPWSTR) to the UTF-16 text.
-   *
-   * @see length()
-   */
-  [[nodiscard]] constexpr auto text() const noexcept { return _text; }
 
   /**
    * @brief Set end of the text.
    *
    * @see text(), length()
    */
-  constexpr void set_text_end(LPCWSTR const text_end) const noexcept {
-    assert(text_end >= _text && UINT(text_end - _text) <= length());
-    [[assume(text_end >= _text && UINT(text_end - _text) <= length())]];
-    *const_cast<LPWSTR>(text_end) = L'\0'; // because of C string
+  void set_text_end(PWSTR text_end) noexcept {
+    assert(text_end >= _text && UINT(text_end - _text) <= max_length());
+    [[assume(text_end >= _text && UINT(text_end - _text) <= max_length())]];
+    *text_end = L'\0'; // because of C string
   }
 
   /**
-   * @brief Set length in characters of the text.
+   * @brief Set length in UTF-16 units of the text.
    *
-   * @see text(), length()
+   * @see text(), max_length()
    */
-  constexpr void set_length(const UINT new_length) const noexcept {
-    assert(new_length <= length());
-    [[assume(new_length <= length())]];
+  void set_length(const UINT new_length) noexcept {
+    assert(new_length <= max_length());
+    [[assume(new_length <= max_length())]];
     set_text_end(_text + new_length);
   }
 
   /**
-   * @brief Write UTF-8 text.
-   */
-  constexpr void write(LPCSTR const new_text,
-                       const UINT new_length) const noexcept {
-    assert(new_length <= length());
-    [[assume(new_length <= length())]];
-    set_length(MultiByteToWideChar(CP_UTF8, 0, new_text, new_length, text(),
-                                   length()));
-  }
-
-  /**
-   * @brief Write UTF-8 text.
-   */
-  constexpr void write(const std::string_view text) const noexcept {
-    write(text.data(), static_cast<UINT>(text.size()));
-  }
-
-  /**
-   * @brief Write UTF-8 text.
-   */
-  constexpr void write(const std::string &text) const noexcept {
-    write(text.data(), static_cast<UINT>(text.size()));
-  }
-
-  /**
-   * @brief Write UTF-8 text.
-   */
-  constexpr void write(LPCSTR const text,
-                       LPCSTR const text_end) const noexcept {
-    write(text, static_cast<UINT>(text_end - text));
-  }
-
-  /**
-   * @return UTF-8 text to the ouput paramether.
-   */
-  constexpr auto &read(std::string &output) const noexcept {
-    assert(length() <= output.capacity());
-    [[assume(length() <= output.capacity())]];
-    output.resize(output.capacity());
-    output.resize(WideCharToMultiByte(CP_UTF8, 0, text(), length(),
-                                      output.data(), output.capacity(), nullptr,
-                                      nullptr));
-    return output;
-  }
-
-  /**
-   * @return Size in bytes of the data.
+   * @return Pointer to the UTF-16 text.
    *
-   * @see data()
+   * @see length()
    */
-  [[nodiscard]] constexpr auto size() const noexcept { return _max_size; }
+  [[nodiscard]] auto text() noexcept { return _text; }
 
   /**
-   * @return BYTE pointer to the the data.
+   * @return Pointer to the the data.
    *
-   * @see size()
+   * @see max_size()
    */
-  [[nodiscard]] constexpr auto data() noexcept {
-    return reinterpret_cast<BYTE *>(_text);
-  }
+  [[nodiscard]] auto data() noexcept { return reinterpret_cast<PBYTE>(_text); }
 
   /**
    * @brief Set size in bytes of the data.
    *
-   * @see data(), size()
+   * @see data(), max_size()
    */
-  constexpr void set_size(const UINT size) const noexcept {
-    set_length(size / sizeof(WCHAR));
+  void set_size(const UINT size) noexcept { set_length(size / sizeof(WCHAR)); }
+
+  /**
+   * @brief Write text in the specified code page.
+   *
+   * @param CP Code page to convert from.
+   *
+   * @param new_text Pointer to the text to write.
+   *
+   * @param new_length Length of the text in bytes.
+   */
+  void write(const UINT CP, PCSTR const new_text,
+             const UINT new_length) noexcept {
+    assert(new_length <= max_length());
+    [[assume(new_length <= max_length())]];
+    set_length(
+        MultiByteToWideChar(CP, 0, new_text, new_length, text(), max_length()));
+  }
+
+  /**
+   * @brief Write text in the specified code page.
+   *
+   * @param CP Code page to convert from.
+   *
+   * @param text Pointer to the text to write.
+   */
+  void write(const UINT CP, const std::string_view text) noexcept {
+    write(CP, text.data(), static_cast<UINT>(text.size()));
+  }
+
+  /**
+   * @brief Write text in the specified code page.
+   *
+   * @param CP Code page to convert from.
+   *
+   * @param text Text to write.
+   */
+  void write(const UINT CP, const std::string &text) noexcept {
+    write(CP, text.data(), static_cast<UINT>(text.size()));
+  }
+
+  /**
+   * @brief Write text in the specified code page.
+   *
+   * @param CP Code page to convert from.
+   *
+   * @param text Pointer to the text to write.
+   *
+   * @param text_end Pointer to the end of the text.
+   */
+  void write(const UINT CP, PCSTR const text, PCSTR const text_end) noexcept {
+    write(CP, text, static_cast<UINT>(text_end - text));
   }
 
 private:
   [[no_unique_address]] const HWND _edit;
   [[no_unique_address]] HLOCAL _handle [[indeterminate]];
   [[no_unique_address]] LPWSTR __restrict _text [[indeterminate]];
-  [[no_unique_address]] const UINT _max_size;
+  [[no_unique_address]] const UINT _max_length;
 };
 
 /**
@@ -674,8 +687,8 @@ struct RegWrite {
   RegWrite &operator=(RegWrite const &) = delete;
   RegWrite(RegWrite &&) = delete;
 
-  constexpr explicit RegWrite(const HKEY root, const char *subkey) noexcept {
-    RegCreateKeyExA(root, subkey, FALSE, nullptr,
+  explicit RegWrite(const HKEY root, PCWSTR subkey) noexcept {
+    RegCreateKeyExW(root, subkey, FALSE, nullptr,
                     REG_OPTION_NON_VOLATILE
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DEVIRTUALIZED_REG
                         | REG_OPTION_DONT_VIRTUALIZE
@@ -684,16 +697,15 @@ struct RegWrite {
                     KEY_WRITE, nullptr, &key, nullptr);
   }
 
-  constexpr ~RegWrite() noexcept { RegCloseKey(key); }
+  ~RegWrite() noexcept { RegCloseKey(key); }
 
-  constexpr void write(const char *name, const DWORD value) const noexcept {
-    RegSetValueExA(key, name, FALSE, REG_DWORD,
+  void write(PCWSTR name, const DWORD value) const noexcept {
+    RegSetValueExW(key, name, FALSE, REG_DWORD,
                    reinterpret_cast<const BYTE *>(&value), sizeof(value));
   }
 
-  constexpr void write(const char *name, const BYTE *data,
-                       const DWORD size) const noexcept {
-    RegSetValueExA(key, name, FALSE, REG_BINARY, data, size);
+  void write(PCWSTR name, const BYTE *data, const DWORD size) const noexcept {
+    RegSetValueExW(key, name, FALSE, REG_BINARY, data, size);
   }
 
 private:
@@ -709,18 +721,17 @@ struct RegRead {
   RegRead &operator=(RegRead const &) = delete;
   RegRead(RegRead &&) = delete;
 
-  constexpr explicit RegRead(const HKEY root, const char *subkey) noexcept {
-    RegOpenKeyExA(root, subkey, FALSE, KEY_READ, &key);
+  explicit RegRead(const HKEY root, PCWSTR subkey) noexcept {
+    RegOpenKeyExW(root, subkey, FALSE, KEY_READ, &key);
   }
 
-  constexpr ~RegRead() noexcept { RegCloseKey(key); }
+  ~RegRead() noexcept { RegCloseKey(key); }
 
-  [[nodiscard]] constexpr std::optional<DWORD>
-  read(const char *name) const noexcept {
+  [[nodiscard]] std::optional<DWORD> read(PCWSTR name) const noexcept {
     DWORD type [[indeterminate]];
     DWORD out [[indeterminate]];
     DWORD outSize = sizeof(out);
-    if (RegQueryValueExA(key, name, nullptr, &type,
+    if (RegQueryValueExW(key, name, nullptr, &type,
                          reinterpret_cast<LPBYTE>(&out),
                          &outSize) == ERROR_SUCCESS) [[likely]] {
       if (type == REG_DWORD) [[likely]] {
@@ -730,10 +741,10 @@ struct RegRead {
     return std::nullopt;
   }
 
-  [[nodiscard]] constexpr UINT read(const char *name, LPBYTE out,
-                                    UINT out_size) const noexcept {
+  [[nodiscard]] UINT read(PCWSTR name, PBYTE out,
+                          UINT out_size) const noexcept {
     DWORD type [[indeterminate]];
-    if (RegQueryValueExA(key, name, nullptr, &type, out,
+    if (RegQueryValueExW(key, name, nullptr, &type, out,
                          reinterpret_cast<LPDWORD>(&out_size)) == ERROR_SUCCESS)
         [[likely]] {
       if (type == REG_BINARY) [[likely]] {
@@ -751,7 +762,7 @@ private:
 /**
  * @return dpi for window
  */
-[[nodiscard]] constexpr static auto dpi(const HWND window) noexcept {
+[[nodiscard]] static auto dpi(const HWND window) noexcept {
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_FOR_WINDOW
   // Use per-window DPI
   return GetDpiForWindow(window);
@@ -828,8 +839,8 @@ static FlushMenuThemesFn FlushMenuThemes [[indeterminate]];
  *
  * @warning Should be called before WinMain!
  */
-constexpr static void init_uxtheme_callers() noexcept {
-  auto uxtheme = GetModuleHandleA("uxtheme.dll");
+static void init_uxtheme_callers() noexcept {
+  auto uxtheme = GetModuleHandleW(L"uxtheme.dll");
   // clang-format off
 #pragma warning(push)
 #pragma warning(disable : 4191) // allow FARPROC -> function pointer casts here
@@ -925,13 +936,12 @@ class Theme {
    *
    * @see init()
    */
-  [[nodiscard]] constexpr auto
-  is_dark_mode(const bool is_main_window) noexcept {
+  [[nodiscard]] auto is_dark_mode(const bool is_main_window) noexcept {
     if (is_main_window) {
       // clang-format off
       const RegRead personalize(HKEY_CURRENT_USER,
-                  "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
-      const auto light = personalize.read("AppsUseLightTheme");
+                  L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+      const auto light = personalize.read(L"AppsUseLightTheme");
       _dark_mode = light && *light == 0;
       // clang-format on
     }
@@ -962,7 +972,7 @@ public:
    * @warning Must be called during application initialization, before window
    *          creation.
    */
-  constexpr void init(const HWND application_main_window) noexcept {
+  void init(const HWND application_main_window) noexcept {
     SetPreferredAppMode(PreferredAppMode::AllowDark);
     apply(application_main_window, false, true);
   }
@@ -987,8 +997,8 @@ public:
    *
    * @see dialog_background(), static_control(), edit()
    */
-  constexpr void apply(const HWND window, const bool redraw = false,
-                       const bool is_main_window = false) noexcept {
+  void apply(const HWND window, const bool redraw = false,
+             const bool is_main_window = false) noexcept {
     theme(window, is_dark_mode(is_main_window));
     EnumChildWindows(window, theme, is_dark_mode());
     menus();
@@ -1011,7 +1021,7 @@ public:
    * @note Use this in WM_CTLCOLORDLG message handling to properly theme
    * dialogs.
    */
-  [[nodiscard]] constexpr auto dialog_background() const noexcept {
+  [[nodiscard]] auto dialog_background() const noexcept {
     return reinterpret_cast<INT_PTR>(is_dark_mode()
                                          ? _dark_bakground_window_brush
                                          : GetSysColorBrush(COLOR_WINDOW));
@@ -1036,8 +1046,7 @@ public:
    *
    * @see _dark_bakground_text_color, _dark_bakground_window_color
    */
-  [[nodiscard]] constexpr auto
-  static_control(const WPARAM wPhdc) const noexcept {
+  [[nodiscard]] auto static_control(const WPARAM wPhdc) const noexcept {
     auto hdc = reinterpret_cast<HDC>(wPhdc);
     SetTextColor(hdc, is_dark_mode() ? _dark_bakground_text_color
                                      : GetSysColor(COLOR_WINDOWTEXT));
@@ -1066,7 +1075,7 @@ public:
    *
    * @see _dark_bakground_text_color, _dark_bakground_field_color
    */
-  [[nodiscard]] constexpr auto edit(const WPARAM wPhdc) const noexcept {
+  [[nodiscard]] auto edit(const WPARAM wPhdc) const noexcept {
     if (is_dark_mode()) {
       auto hdc = reinterpret_cast<HDC>(wPhdc);
       SetTextColor(hdc, _dark_bakground_text_color);
@@ -1095,8 +1104,7 @@ private:
    *
    * @note This is a static callback function for use with EnumChildWindows().
    */
-  constexpr static BOOL CALLBACK theme(const HWND window,
-                                       const LPARAM dark) noexcept {
+  static BOOL CALLBACK theme(const HWND window, const LPARAM dark) noexcept {
     SetWindowTheme(window, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     return TRUE;
   }
@@ -1113,7 +1121,7 @@ private:
    * @note This uses DwmSetWindowAttribute with DWMWA_USE_IMMERSIVE_DARK_MODE
    *       to enable Windows 10 1903+ native dark mode for window frames.
    */
-  constexpr void title_bar_and_frame(const HWND window) const noexcept {
+  void title_bar_and_frame(const HWND window) const noexcept {
     BOOL value = is_dark_mode() ? TRUE : FALSE;
     DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, &value,
                           sizeof(value));
@@ -1128,7 +1136,7 @@ private:
    * @note Typically called as part of the theme application process to ensure
    *       menus reflect the current dark/light mode setting.
    */
-  constexpr static void menus() noexcept {
+  static void menus() noexcept {
     RefreshImmersiveColorPolicyState();
     FlushMenuThemes();
   }
@@ -1292,7 +1300,7 @@ protected:
    *
    * This nested structure maintains the complete set of constraints needed to
    * properly reposition and resize each child control. It uses fixed-size
-   * arrays indexed by control index (0 to elements-1).
+   * arrays indexed by control index [0...elements).
    *
    * **Data Members:**
    * - handles: Array of HWND for each managed child control
@@ -1347,9 +1355,8 @@ protected:
      *
      * @note This method should only be called by Layout::init_anchor()
      */
-    constexpr void init(const Layout *layout, const uint8_t index,
-                        const HWND handle, const Rect &client,
-                        const Anchor anchor) noexcept {
+    void init(const Layout *layout, const uint8_t index, const HWND handle,
+              const Rect &client, const Anchor anchor) noexcept {
       handles[index] = handle;
 
       margins[index].left = client.left;
@@ -1398,7 +1405,7 @@ public:
    *
    * @note Call this before init_anchor() and resize()
    */
-  constexpr void init_window(const HWND window) noexcept {
+  void init_window(const HWND window) noexcept {
     Rect client [[indeterminate]];
     GetClientRect(window, &client);
     _width = client.right;
@@ -1425,12 +1432,12 @@ public:
    * @note These values are stored but not enforced by the Layout class;
    *       they are typically used by the dialog procedure for WM_GETMINMAXINFO
    */
-  constexpr void init_min_sizes(const HWND window, const LONG min_width,
-                                const LONG min_height) noexcept {
+  void init_min_sizes(const HWND window, const LONG min_width,
+                      const LONG min_height) noexcept {
     Rect client(0, 0, min_width, min_height);
-    const auto style = static_cast<DWORD>(GetWindowLongPtrA(window, GWL_STYLE));
+    const auto style = static_cast<DWORD>(GetWindowLongPtrW(window, GWL_STYLE));
     const auto exStyle =
-        static_cast<DWORD>(GetWindowLongPtrA(window, GWL_EXSTYLE));
+        static_cast<DWORD>(GetWindowLongPtrW(window, GWL_EXSTYLE));
     AdjustWindowRectEx(&client, style, FALSE, exStyle);
     _min_width = min_width;
     _min_height = min_height;
@@ -1470,8 +1477,8 @@ public:
    *
    * @see Anchor
    */
-  constexpr void init_anchor(const HWND parent, const BYTE index, const int id,
-                             const Anchor anchor) noexcept {
+  void init_anchor(const HWND parent, const BYTE index, const int id,
+                   const Anchor anchor) noexcept {
     assert(index < elements);
     [[assume(index < elements)]];
     // Retrieve the control's window handle from the dialog
@@ -1533,14 +1540,11 @@ public:
    *
    * @see WM_SIZE message
    */
-  constexpr void resize(const LONG width, const LONG height) noexcept {
-    _width = width;
-    _height = height;
-
+  void resize(const LONG width, const LONG height) noexcept {
     // clang-format off
     // Start batching window position updates
     auto hdwp = BeginDeferWindowPos(static_cast<int>(_constraints.handles.size()));
-    
+
     // Process each registered control
     for (BYTE i = 0; i != _constraints.handles.size(); ++i) [[likely]] {
       Rect rect [[indeterminate]];
@@ -1582,10 +1586,13 @@ public:
       // Queue the window position update
       hdwp = DeferWindowPos(hdwp, _constraints.handles[i], nullptr, rect.left, rect.top, rect.width(), rect.height(), SWP_NOZORDER | SWP_NOACTIVATE);
     }
-    
+
     // Apply all queued updates atomically
     EndDeferWindowPos(hdwp);
     // clang-format on
+
+    _width = width;
+    _height = height;
   }
 
   // clang-format off
@@ -1594,21 +1601,21 @@ public:
    * 
    * @return Current width of the parent window's client area
    */
-  [[nodiscard]] constexpr auto width() const noexcept  { return _width; }
+  [[nodiscard]] auto width() const noexcept  { return _width; }
 
   /**
    * @brief Returns the current height of the layout in pixels.
    * 
    * @return Current height of the parent window's client area
    */
-  [[nodiscard]] constexpr auto height() const noexcept { return _height; }
+  [[nodiscard]] auto height() const noexcept { return _height; }
 
   /**
    * @brief Returns the minimum width specified for this layout.
    * 
    * @return Minimum width in pixels (set via init_min_sizes)
    */
-  [[nodiscard]] constexpr auto min_width() const noexcept { return _min_width; }
+  [[nodiscard]] auto min_width() const noexcept { return _min_width; }
 
   /**
    * @brief Returns the minimum width as a dimension (alias for min_width()).
@@ -1616,14 +1623,14 @@ public:
    * 
    * @return Minimum width in pixels
    */
-  [[nodiscard]] constexpr auto min_x() const noexcept     { return _min_width; }
+  [[nodiscard]] auto min_x() const noexcept     { return _min_width; }
 
   /**
    * @brief Returns the minimum height specified for this layout.
    * 
    * @return Minimum height in pixels (set via init_min_sizes)
    */
-  [[nodiscard]] constexpr auto min_height() const noexcept { return _min_height; }
+  [[nodiscard]] auto min_height() const noexcept { return _min_height; }
 
   /**
    * @brief Returns the minimum height as a dimension (alias for min_height()).
@@ -1631,7 +1638,7 @@ public:
    * 
    * @return Minimum height in pixels
    */
-  [[nodiscard]] constexpr auto min_y() const noexcept      { return _min_height; }
+  [[nodiscard]] auto min_y() const noexcept      { return _min_height; }
 
   /**
    * @brief Retrieves the HWND of a managed control by its index.
@@ -1751,7 +1758,7 @@ public:
  * system provides GetSysColor() only as a scalar API, so the complete
  * system-color table is collected with one GetSysColor() call per entry.
  */
-[[nodiscard]] constexpr static Colors colors() noexcept {
+[[nodiscard]] static Colors colors() noexcept {
   Colors result [[indeterminate]];
 
   for (const auto i : indexes) {
@@ -1769,7 +1776,7 @@ public:
  * repaints affected visible windows.
  */
 [[nodiscard]]
-constexpr static bool set_colors(Colors &&new_values) noexcept {
+static bool set_colors(Colors &&new_values) noexcept {
   return SetSysColors(new_values.size(), indexes.data(), new_values.data()) !=
          FALSE;
 }
@@ -1825,7 +1832,7 @@ struct DWMColors final {
  * has_window_colors stays false.
  */
 [[nodiscard]]
-constexpr static DWMColors dwm_colors(const HWND window) noexcept {
+static DWMColors dwm_colors(const HWND window) noexcept {
   DWMColors result;
 
   if (SUCCEEDED(DwmGetColorizationColor(&result.colorization_argb,
