@@ -203,21 +203,97 @@ private:
     ParenthesisDepth _in_implicit_argument = 0;
 
     /**
-     * @brief Checks if the current input is invalid.
+     * @brief Normalization functor - the main processing engine.
      *
-     * An input is considered invalid if it is empty, starts with a superscript
-     * character, or starts with the DECIMAL EXPONENT SYMBOL.
+     * Processes the entire input string character-by-character, performing
+     * Unicode-to-ASCII conversions and state machine management. This is
+     * the primary normalization algorithm.
      *
-     * @return true if the input is invalid.
+     * **Algorithm Overview:**
+     * 1. Try fast path for printable ASCII as fast as possible.
+     * 2. Initialize superscript and implicit-argument state.
+     * 3. Iterate through each UTF-16 code unit:
+     *    a. Close active state when the current character marks a boundary.
+     *    b. Pass through printable ASCII unchanged.
+     *    c. Normalize separators, fullwidth forms, and subscripts.
+     *    d. Dispatch special symbols through the switch statement.
+     *    e. Fail stop at the first unsupported code unit.
+     * 4 (optional). Closing any still-active superscript/argument state.
+     *
+     * **State Machines:**
+     * - **Initial-superscript mode (bool only_superscript):**
+     *   Keeps a leading superscript-only input unwrapped. It is cleared as soon
+     *   as a non-superscript code unit is encountered.
+     *
+     * - **Superscript mode (bool in_superscript):**
+     *   Activated by superscripts after ordinary input, generating a "^(...)"
+     *   wrapper. Closed when a non-superscript character is encountered.
+     *
+     * - **Superscript parenthesis tracking (bool close_superscript):**
+     *   Tracks ownership of an automatically generated opening parenthesis.
+     *   Explicit superscript parentheses do not require an additional wrapper.
+     *
+     * - **Implicit argument mode (Length in_implicit_argument):**
+     *   Tracks automatically inserted parentheses for implicit functions
+     *   and decimal-exponent arguments.
+     *
+     * **Performance Characteristics:**
+     * - Single-pass algorithm: O(n) where n is input length.
+     * - No rescanning or arbitrary backtracking.
+     * - Bounded local lookahead/lookbehind for parentheses, unary signs,
+     *   and decimal-exponent context.
+     * - Direct character-by-character output.
+     * - Uses lookup tables and memcpy for multi-character replacements.
+     *
+     * @param buffer Output buffer for normalized ASCII string.
+     *
+     * @param size Size of the output buffer (automatically provided by
+     *             std::string::resize_and_overwrite)
+     *
+     * @return Length of normalized output in bytes.
+     *
+     * @note This function signature matches
+     *       std::string::resize_and_overwrite's operation callback.
+     * @note The 'normalized' is set to the final count after input processing
+     * @note Returns the count chars in the output buffer
+     * @note Processing stops at the first unsupported UTF-16 code unit and
+     *       returns the successfully normalized prefix.
      */
-    [[nodiscard]] inline constexpr bool is_invalid_input() const noexcept {
-      return _begin == _end ||      // Empty input.
-             _input[0] == 0x23E8 || // First unit is ⏨ DECIMAL EXPONENT SYMBOL.
-             is_superscript();      // First unit is superscript.
+    [[nodiscard]] constexpr inline auto operator()(char *__restrict buffer,
+                                                   const size_t size) noexcept {
+
+      [[assume(buffer != nullptr && _begin != nullptr &&
+               _end != nullptr)]]; // all valid pointers
+      [[assume(_begin <= _end)]];  // valid input range
+      _input = _begin;
+      _output = buffer;
+
+      if (is_valid_input()) {
+        if (!is_fast_processing_printable_ascii()) {
+          full_processing();
+        }
+      }
+
+      [[assume(_output >= buffer &&
+               _output < buffer + size)]]; // valid output range
+
+      _normalized = static_cast<Length>(_input - _begin);
+      return static_cast<size_t>(_output - buffer);
     }
 
+    /**
+     * @brief Checks if the current input is valid.
+     *
+     * An input is considered valid if it is not empty and does not start with a
+     * superscript character or the DECIMAL EXPONENT SYMBOL.
+     *
+     * @return true if the input is valid.
+     */
     [[nodiscard]] inline constexpr bool is_valid_input() const noexcept {
-      return !is_invalid_input();
+      return !(_begin == _end || // Empty input.
+               _input[0] ==
+                   0x23E8 ||      // First unit is ⏨ DECIMAL EXPONENT SYMBOL.
+               is_superscript()); // First unit is superscript.
     }
 
     /**
@@ -227,7 +303,7 @@ private:
      * The array bound gives the exact literal size to copy. Uses memcpy for
      * efficiency and skips the null terminator.
      *
-     * @tparam N Deduced string literal size including null terminator.
+     * @tparam N Deduced string literal size including C null terminator.
      *
      * @param output Output buffer.
      *
@@ -536,7 +612,7 @@ private:
     }
 
     /// @brief Inserts an opening parenthesis for a superscript if needed.
-    [[nodiscard]] inline constexpr void start_superscript() noexcept {
+    inline constexpr void start_superscript() noexcept {
       if (!_in_superscript) {
         ++_in_superscript;
 
@@ -1086,9 +1162,11 @@ private:
     }
 
     /**
-     * @brief
+     * @brief Processes the entire input string character-by-character,
+     *        performing Unicode-to-ASCII conversions and state machine
+     *        management.
      */
-    [[nodiscard]] inline constexpr void full_processing() noexcept {
+    inline constexpr void full_processing() noexcept {
       for (; _input != _end; ++_input) {
         //
         if (!process_superscript()) {
@@ -1124,85 +1202,6 @@ private:
       }
       // All input processed successfully.
       return;
-    }
-
-    /**
-     * @brief Normalization functor - the main processing engine.
-     *
-     * Processes the entire input string character-by-character, performing
-     * Unicode-to-ASCII conversions and state machine management. This is
-     * the primary normalization algorithm.
-     *
-     * **Algorithm Overview:**
-     * 1. Try fast path for printable ASCII as fast as possible.
-     * 2. Initialize superscript and implicit-argument state.
-     * 3. Iterate through each UTF-16 code unit:
-     *    a. Close active state when the current character marks a boundary.
-     *    b. Pass through printable ASCII unchanged.
-     *    c. Normalize separators, fullwidth forms, and subscripts.
-     *    d. Dispatch special symbols through the switch statement.
-     *    e. Fail stop at the first unsupported code unit.
-     * 4 (optional). Closing any still-active superscript/argument state.
-     *
-     * **State Machines:**
-     * - **Initial-superscript mode (bool only_superscript):**
-     *   Keeps a leading superscript-only input unwrapped. It is cleared as soon
-     *   as a non-superscript code unit is encountered.
-     *
-     * - **Superscript mode (bool in_superscript):**
-     *   Activated by superscripts after ordinary input, generating a "^(...)"
-     *   wrapper. Closed when a non-superscript character is encountered.
-     *
-     * - **Superscript parenthesis tracking (bool close_superscript):**
-     *   Tracks ownership of an automatically generated opening parenthesis.
-     *   Explicit superscript parentheses do not require an additional wrapper.
-     *
-     * - **Implicit argument mode (Length in_implicit_argument):**
-     *   Tracks automatically inserted parentheses for implicit functions
-     *   and decimal-exponent arguments.
-     *
-     * **Performance Characteristics:**
-     * - Single-pass algorithm: O(n) where n is input length.
-     * - No rescanning or arbitrary backtracking.
-     * - Bounded local lookahead/lookbehind for parentheses, unary signs,
-     *   and decimal-exponent context.
-     * - Direct character-by-character output.
-     * - Uses lookup tables and memcpy for multi-character replacements.
-     *
-     * @param buffer Output buffer for normalized ASCII string.
-     *
-     * @param size Size of the output buffer (automatically provided by
-     *             std::string::resize_and_overwrite)
-     *
-     * @return Length of normalized output in bytes.
-     *
-     * @note This function signature matches
-     *       std::string::resize_and_overwrite's operation callback.
-     * @note The 'normalized' is set to the final count after input processing
-     * @note Returns the count chars in the output buffer
-     * @note Processing stops at the first unsupported UTF-16 code unit and
-     *       returns the successfully normalized prefix.
-     */
-    [[nodiscard]] inline auto operator()(char *__restrict buffer,
-                                         const size_t size) {
-
-      [[assume(buffer != nullptr && _begin != nullptr &&
-               _end != nullptr)]]; // all valid pointers
-      [[assume(_begin <= _end)]];  // valid input range
-      _input = _begin;
-      _output = buffer;
-      [[assume(_output >= buffer &&
-               _output < buffer + size)]]; // valid output range
-
-      if (is_valid_input()) {
-        if (!is_fast_processing_printable_ascii()) {
-          // Main processing loop - processes all input one by one unit.
-          full_processing();
-        }
-      }
-
-      _normalized = static_cast<Length>(_input - _begin);
-      return static_cast<size_t>(_output - buffer);
     }
   };
 };
