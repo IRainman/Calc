@@ -9,7 +9,7 @@ http://studio2000.xyz/txt/calc.shtml
 
 This project uses libraries: 
 * [fmt](https://github.com/fmtlib/fmt) - printing 
-* [zmij](https://github.com/vitaut/zmij) - printing 64 bit float
+* [zmij](https://github.com/vitaut/zmij) - printing 64 bit float (as a fmt part)
 * [my fork of fast_float](https://github.com/IRainman/fast_float) - reading 64 bit float
 
 ## DONE
